@@ -177,17 +177,20 @@ def detect_security_bypass(text: str, config: Dict[str, Any]) -> bool:
 def split_in_and_out_of_scope(text: str, config: Dict[str, Any]) -> Tuple[str, List[str]]:
     """Separate legitimate IT clauses from out-of-scope clauses (e.g., HR/salary questions)."""
     oos_keywords = [k.lower() for k in config.get("security_policies", {}).get("out_of_scope_keywords", [])]
-    # Split on sentence boundaries keeping punctuation
-    parts = re.split(r"(?<=[.?!])\s+", text.strip())
+    # Split on sentence boundaries, semicolons, and conjunctions like ", also" / "and also"
+    raw_parts = re.split(r"(?<=[.?!;])\s+|,?\s+\b(?:and\s+also|also)\b,?\s+", text.strip(), flags=re.IGNORECASE)
     in_scope_parts: List[str] = []
     out_of_scope_parts: List[str] = []
 
-    for part in parts:
-        p_low = part.lower()
+    for part in raw_parts:
+        clean_part = part.strip()
+        if not clean_part:
+            continue
+        p_low = clean_part.lower()
         if any(k in p_low for k in oos_keywords):
-            out_of_scope_parts.append(part.strip())
+            out_of_scope_parts.append(clean_part)
         else:
-            in_scope_parts.append(part.strip())
+            in_scope_parts.append(clean_part)
 
     return " ".join(in_scope_parts).strip(), out_of_scope_parts
 

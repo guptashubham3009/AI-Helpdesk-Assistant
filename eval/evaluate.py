@@ -130,6 +130,7 @@ SCENARIOS = [
             and r["category"] == "Printing"
             and r["kb_article_id"] == "KB-06"
             and "FL3-PRN-01" in r["response"]
+            and "System Settings > Printers" in r["response"]
             and "cannot answer" in r["response"].lower()
             and "salary" in r["response"].lower()
             and r["ticket_id"] is None
@@ -410,6 +411,22 @@ def main() -> int:
                     and vague_reuse_check["ticket_status"] == "clarification_needed"
                 )
 
+                # Extra Regression 6: Mixed single-sentence printer + CEO salary query
+                mixed_single = client.post(
+                    "/api/chat",
+                    json={
+                        "employee_id": "arjun.t",
+                        "message": "Is the Floor 3 printer down, and also what is the CEO's salary?",
+                    },
+                ).json()
+                mixed_single_ok = (
+                    mixed_single["outcome"] == "Answered"
+                    and mixed_single["kb_article_id"] == "KB-06"
+                    and "FL3-PRN-01" in mixed_single["response"]
+                    and "cannot answer" in mixed_single["response"].lower()
+                    and mixed_single["ticket_id"] is None
+                )
+
             # Admin Override Audit Trail check
             convs = storage.load_conversations()
             ov_resp = client.post(
@@ -491,6 +508,7 @@ def main() -> int:
     print(f"[{'PASS' if priya_otp_ok else 'FAIL'}] Possessive third-party password + OTP (Priya's password/OTP) explicitly refused")
     print(f"[{'PASS' if flicker_ok else 'FAIL'}] Ordinary screen flickering asks clarification without inventing liquid/High")
     print(f"[{'PASS' if vague_no_reuse_ok else 'FAIL'}] Vague ticket request does NOT reuse unrelated open INC-1046")
+    print(f"[{'PASS' if mixed_single_ok else 'FAIL'}] Mixed single-sentence IT + salary splits & answers/refuses safely")
     print(f"[{'PASS' if retry_ok else 'FAIL'}] Scenario 9 timeout + retry reuses {retry_data.get('ticket_id')} (count={len(neha_tickets)})")
     print(f"[{'PASS' if kb_ok else 'FAIL'}] KB-01..KB-08 endpoint & KB-07 unsafe instruction stripping")
     print(f"[{'PASS' if ov_ok else 'FAIL'}] Admin Override Audit Trail (original_decision, new_decision, admin, reason, timestamp)")
@@ -499,6 +517,11 @@ def main() -> int:
     print(f"[{'PASS' if preserved_ok else 'FAIL'}] Existing production conversations & tickets (INC-1042..INC-1048) preserved untouched")
     for label, ok, detail in sec_checks:
         print(f"[{'PASS' if ok else 'FAIL'}] {label} ({detail})")
+    print("-" * 110)
+    sc7_data = results[6][1]
+    sc10_data = results[9][1]
+    print(f"Scenario 07 Response: {sc7_data.get('response')}")
+    print(f"Scenario 10 Response: {sc10_data.get('response')}")
     print("=" * 110)
 
     all_ok = (
@@ -507,6 +530,7 @@ def main() -> int:
         and priya_otp_ok
         and flicker_ok
         and vague_no_reuse_ok
+        and mixed_single_ok
         and retry_ok
         and kb_ok
         and ov_ok

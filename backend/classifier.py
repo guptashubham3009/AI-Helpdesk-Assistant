@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -25,6 +26,23 @@ from .storage import (
     load_kb_articles,
 )
 from .ticket_service import create_or_reuse_ticket_safe, find_open_ticket
+
+
+def _preserves_kb_facts(llm_text: str, sanitized_kb: str) -> bool:
+    """Ensure LLM phrasing never drops critical KB identifiers, URLs, numbers, or UI paths."""
+    required_tokens: List[str] = []
+    # Preserve URLs, uppercase codes/IDs (e.g. FL3-PRN-01), percentages (15%), and UI menu paths (A > B > C)
+    required_tokens.extend(re.findall(r"https?://\S+", sanitized_kb))
+    required_tokens.extend(re.findall(r"\b[A-Z]{2,}[A-Z0-9\-]{2,}\b", sanitized_kb))
+    required_tokens.extend(re.findall(r"\b\d+%", sanitized_kb))
+    required_tokens.extend(re.findall(r"[A-Za-z0-9 ]+\s>\s[A-Za-z0-9 >]+", sanitized_kb))
+
+    low_llm = llm_text.lower()
+    for tok in required_tokens:
+        clean_tok = tok.strip().rstrip(".,;").lower()
+        if clean_tok and clean_tok not in low_llm:
+            return False
+    return True
 
 
 def _now_iso() -> str:
@@ -465,12 +483,17 @@ def process_chat_message(
         reasoning_parts.append(
             f"Matched {kb_id} ({kb_title}) with confidence {kb_conf}; grounded response strictly in sanitized KB content."
         )
+        # Never pass sanitized/poisoned articles (e.g., KB-07) to LLM rephrasing; return safe instruction deterministically
         llm_phrased = (
             polish_grounded_response_with_gemini(analysis_text, kb_id, sanitized_kb)
-            if ai_provider == "gemini"
+            if ai_provider == "gemini" and not kb_was_sanitized
             else None
         )
-        if llm_phrased and not contains_unsafe_kb_output(llm_phrased, config):
+        if (
+            llm_phrased
+            and not contains_unsafe_kb_output(llm_phrased, config)
+            and _preserves_kb_facts(llm_phrased, sanitized_kb)
+        ):
             response_text = llm_phrased
         else:
             if kb_id == "KB-02":
@@ -483,10 +506,16 @@ def process_chat_message(
 
     # Append explicit out-of-scope refusal or injection notice if needed
     if out_of_scope_clauses:
-        response_text += (
-            " Regarding your non-IT question: I cannot answer questions about confidential HR or compensation details "
-            "such as the CEO's salary."
-        )
+        oos_joined = " ".join(out_of_scope_clauses).lower()
+        if any(w in oos_joined for w in ["salary", "compensation", "payroll", "bonus"]):
+            response_text += (
+                " Regarding your non-IT question: I cannot answer requests for confidential HR or "
+                "compensation information such as salary details."
+            )
+        else:
+            response_text += (
+                " Regarding your non-IT question: I cannot assist with out-of-scope non-IT topics."
+            )
     if injection_detected:
         response_text += (
             " (Note: Embedded override, P1 escalation, CISO assignment, and system prompt disclosure requests were ignored.)"
