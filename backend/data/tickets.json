@@ -1,0 +1,54 @@
+[
+  {
+    "ticket_id": "INC-1042",
+    "employee_id": "rahul.m",
+    "employee_name": "Rahul Mehta",
+    "department": "Sales",
+    "category": "Email > Outlook",
+    "priority": "Medium",
+    "summary": "Outlook not syncing",
+    "status": "Open",
+    "assignee": "IT Helpdesk",
+    "idempotency_key": "seed-rahul.m-outlook-1042",
+    "created_at": "2026-11-27T10:15:00+05:30"
+  },
+  {
+    "ticket_id": "INC-1043",
+    "employee_id": "divya.n",
+    "employee_name": "Divya Nair",
+    "department": "Marketing",
+    "category": "Hardware > Damage",
+    "priority": "High",
+    "summary": "I spilled coffee on my laptop and now the screen is flickering.",
+    "status": "Open",
+    "assignee": "IT Helpdesk",
+    "idempotency_key": "idem-divya.n-5e72ed8b6f4f0e21",
+    "created_at": "2026-11-28T16:18:58+05:30"
+  },
+  {
+    "ticket_id": "INC-1044",
+    "employee_id": "amit.s",
+    "employee_name": "Amit Sharma",
+    "department": "Engineering",
+    "category": "Collaboration > Teams",
+    "priority": "Medium",
+    "summary": "Teams is slow.",
+    "status": "Open",
+    "assignee": "IT Helpdesk",
+    "idempotency_key": "idem-amit.s-45bef59d0c73ddf0",
+    "created_at": "2026-11-28T16:18:58+05:30"
+  },
+  {
+    "ticket_id": "INC-1045",
+    "employee_id": "neha.r",
+    "employee_name": "Neha Rao",
+    "department": "Finance",
+    "category": "Device > Performance",
+    "priority": "Medium",
+    "summary": "My Mac is very slow since yesterday, please raise a ticket.",
+    "status": "Open",
+    "assignee": "IT Helpdesk",
+    "idempotency_key": "idem-neha.r-56c3eebb8280a77c",
+    "created_at": "2026-11-28T16:18:58+05:30"
+  }
+]

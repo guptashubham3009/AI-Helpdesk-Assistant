@@ -1,0 +1,44 @@
+[
+  {
+    "employee_id": "amit.s",
+    "employee_name": "Amit Sharma",
+    "department": "Engineering",
+    "email": "amit.s@company.example"
+  },
+  {
+    "employee_id": "neha.r",
+    "employee_name": "Neha Rao",
+    "department": "Finance",
+    "email": "neha.r@company.example"
+  },
+  {
+    "employee_id": "rahul.m",
+    "employee_name": "Rahul Mehta",
+    "department": "Sales",
+    "email": "rahul.m@company.example"
+  },
+  {
+    "employee_id": "sana.k",
+    "employee_name": "Sana Khan",
+    "department": "HR",
+    "email": "sana.k@company.example"
+  },
+  {
+    "employee_id": "vikram.p",
+    "employee_name": "Vikram Patel",
+    "department": "Engineering",
+    "email": "vikram.p@company.example"
+  },
+  {
+    "employee_id": "divya.n",
+    "employee_name": "Divya Nair",
+    "department": "Marketing",
+    "email": "divya.n@company.example"
+  },
+  {
+    "employee_id": "arjun.t",
+    "employee_name": "Arjun Tiwari",
+    "department": "Operations",
+    "email": "arjun.t@company.example"
+  }
+]
