@@ -48,10 +48,10 @@ export default function ConversationsTable({
       <div className="p-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-slate-900">
-            Conversation History
+            Support Requests
           </h2>
           <p className="text-xs text-slate-500">
-            Click any conversation to inspect redacted inputs, reasoning, citations, and submit overrides.
+            Select a request to view details or Review or Correct Decision.
           </p>
         </div>
 

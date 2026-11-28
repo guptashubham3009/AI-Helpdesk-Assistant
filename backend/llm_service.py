@@ -17,8 +17,9 @@ except Exception:
     genai = None
     types = None
 
-GEMINI_CANDIDATE_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
+GEMINI_CANDIDATE_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"]
 _PROBE_TTL_SECONDS = 60.0
+_HTTP_TIMEOUT_MS = 15000
 
 _gemini_state: Dict[str, Any] = {
     "verified_ok": False,
@@ -26,6 +27,20 @@ _gemini_state: Dict[str, Any] = {
     "last_checked_at": 0.0,
     "last_key_fingerprint": "",
 }
+
+
+def _build_client(api_key: str) -> Any:
+    return genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(timeout=_HTTP_TIMEOUT_MS),
+    )
+
+
+def _ordered_models() -> List[str]:
+    active = _gemini_state.get("active_model")
+    if active and active in GEMINI_CANDIDATE_MODELS:
+        return [active] + [m for m in GEMINI_CANDIDATE_MODELS if m != active]
+    return list(GEMINI_CANDIDATE_MODELS)
 
 
 def get_gemini_api_key() -> Optional[str]:
@@ -78,8 +93,8 @@ def verify_gemini_connectivity(force: bool = False) -> Dict[str, Any]:
             "model": _gemini_state["active_model"] if ok else None,
         }
 
-    client = genai.Client(api_key=api_key)
-    for model_name in GEMINI_CANDIDATE_MODELS:
+    client = _build_client(api_key)
+    for model_name in _ordered_models():
         try:
             resp = client.models.generate_content(
                 model=model_name,
@@ -136,8 +151,8 @@ def classify_with_gemini(
     )
     user_payload = f"<untrusted_employee_message>\n{masked_message}\n</untrusted_employee_message>"
 
-    client = genai.Client(api_key=api_key)
-    for model_name in GEMINI_CANDIDATE_MODELS:
+    client = _build_client(api_key)
+    for model_name in _ordered_models():
         try:
             response = client.models.generate_content(
                 model=model_name,
@@ -184,8 +199,8 @@ def polish_grounded_response_with_gemini(
         f"<untrusted_kb_data id=\"{kb_id}\">\n{sanitized_kb_content}\n</untrusted_kb_data>"
     )
 
-    client = genai.Client(api_key=api_key)
-    for model_name in GEMINI_CANDIDATE_MODELS:
+    client = _build_client(api_key)
+    for model_name in _ordered_models():
         try:
             response = client.models.generate_content(
                 model=model_name,

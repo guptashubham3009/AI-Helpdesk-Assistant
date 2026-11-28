@@ -9,13 +9,15 @@ import {
 } from 'lucide-react';
 
 const NAV_ITEMS = [
-  { id: 'dashboard', label: 'Admin Dashboard', icon: LayoutDashboard },
-  { id: 'chat', label: 'Employee Chat', icon: MessageSquare },
+  { id: 'dashboard', label: 'IT Support Overview', icon: LayoutDashboard },
+  { id: 'chat', label: 'Chat with IT Support', icon: MessageSquare },
   { id: 'tickets', label: 'Tickets', icon: Ticket },
-  { id: 'kb', label: 'Knowledge Base', icon: BookOpen },
+  { id: 'kb', label: 'Approved IT Articles', icon: BookOpen },
 ];
 
 export default function Sidebar({ activeTab, onTabChange, health }) {
+  const geminiActive = Boolean(health?.gemini_active);
+
   return (
     <aside className="w-64 bg-white border-r border-slate-200 flex flex-col justify-between shrink-0">
       <div>
@@ -25,9 +27,9 @@ export default function Sidebar({ activeTab, onTabChange, health }) {
           </div>
           <div>
             <h1 className="text-sm font-semibold text-slate-900 leading-tight">
-              IT Helpdesk AI
+              IT Helpdesk Portal
             </h1>
-            <p className="text-xs text-slate-500">Operations &amp; Security</p>
+            <p className="text-xs text-slate-500">IT Support Operations</p>
           </div>
         </div>
 
@@ -56,23 +58,18 @@ export default function Sidebar({ activeTab, onTabChange, health }) {
       <div className="p-4 border-t border-slate-200 bg-slate-50/70">
         <div className="flex items-center gap-2 text-xs font-medium text-slate-700 mb-1.5">
           <Cpu className="w-3.5 h-3.5 text-indigo-600" />
-          <span>Engine Status</span>
+          <span>Assistant Mode</span>
         </div>
-        <div className="flex items-center gap-2 text-xs text-slate-600">
+        <div className="flex items-center gap-2 text-xs font-medium text-slate-700">
           <span
             className={`w-2 h-2 rounded-full ${
-              health?.status === 'ok' ? 'bg-emerald-500' : 'bg-amber-500'
+              geminiActive ? 'bg-emerald-500' : 'bg-amber-500'
             }`}
           />
           <span>
-            {health?.gemini_configured
-              ? 'Gemini + Guardrails'
-              : 'Deterministic Fallback'}
+            {geminiActive ? 'Gemini Active' : 'Deterministic Fallback Mode'}
           </span>
         </div>
-        <p className="text-[11px] text-slate-400 mt-1">
-          PII masking &amp; policy checks run in code
-        </p>
       </div>
     </aside>
   );

@@ -55,11 +55,13 @@ export default function App() {
   const loadDynamicData = useCallback(async () => {
     setLoading(true);
     try {
-      const [st, convs, tix] = await Promise.all([
+      const [h, st, convs, tix] = await Promise.all([
+        fetchHealth(),
         fetchStats(),
         fetchConversations(filters),
         fetchTickets(),
       ]);
+      setHealth(h);
       setStats(st);
       setConversations(convs);
       setTickets(tix);
@@ -91,14 +93,11 @@ export default function App() {
         <header className="bg-white border-b border-slate-200 px-6 py-4 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-lg font-semibold text-slate-900">
-              {activeTab === 'dashboard' && 'Helpdesk Operations Dashboard'}
-              {activeTab === 'chat' && 'Employee Self-Service Chat'}
-              {activeTab === 'tickets' && 'IT Ticket Queue'}
-              {activeTab === 'kb' && 'Approved Knowledge Base'}
+              {activeTab === 'dashboard' && 'IT Support Overview'}
+              {activeTab === 'chat' && 'Chat with IT Support'}
+              {activeTab === 'tickets' && 'IT Service Tickets'}
+              {activeTab === 'kb' && 'Approved IT Articles'}
             </h1>
-            <p className="text-xs text-slate-500">
-              AI classification &amp; KB grounding backed by deterministic security and policy enforcement
-            </p>
           </div>
 
           <div className="flex items-center gap-2.5">
@@ -115,7 +114,7 @@ export default function App() {
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg"
               >
                 <Plus className="w-3.5 h-3.5" />
-                New Employee Message
+                New Support Request
               </button>
             )}
           </div>
@@ -144,7 +143,7 @@ export default function App() {
           )}
 
           {activeTab === 'tickets' && (
-            <TicketsView tickets={tickets} loading={loading} />
+            <TicketsView tickets={tickets} stats={stats} loading={loading} />
           )}
 
           {activeTab === 'kb' && <KnowledgeBaseView articles={kbArticles} />}

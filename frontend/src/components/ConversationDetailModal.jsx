@@ -179,7 +179,7 @@ export default function ConversationDetailModal({
           <div className="border-t border-slate-200 pt-5">
             <h4 className="text-sm font-semibold text-slate-900 mb-3 flex items-center gap-2">
               <History className="w-4 h-4 text-indigo-600" />
-              Human Review &amp; Admin Override
+              Review or Correct Decision
             </h4>
 
             <form onSubmit={handleOverride} className="space-y-3 bg-slate-50 border border-slate-200 rounded-xl p-4">
@@ -303,14 +303,21 @@ export default function ConversationDetailModal({
                     <p className="text-slate-700">
                       <span className="font-medium">Reason:</span> {ov.reason}
                     </p>
-                    <div className="text-slate-600 font-mono text-[11px]">
-                      Changed:{' '}
-                      {Object.keys(ov.new_values)
-                        .map(
-                          (k) =>
-                            `${k}: "${ov.previous_values[k]}" -> "${ov.new_values[k]}"`
-                        )
-                        .join(' | ')}
+                    <div className="text-slate-600 font-mono text-[11px] space-y-0.5">
+                      <div>
+                        Changed:{' '}
+                        {Object.keys(ov.new_values)
+                          .map(
+                            (k) =>
+                              `${k}: "${ov.previous_values[k]}" -> "${ov.new_values[k]}"`
+                          )
+                          .join(' | ')}
+                      </div>
+                      {ov.original_decision && ov.new_decision && (
+                        <div className="text-slate-500">
+                          Original: {ov.original_decision.category} / {ov.original_decision.priority} / {ov.original_decision.outcome} &rarr; New: {ov.new_decision.category} / {ov.new_decision.priority} / {ov.new_decision.outcome}
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))}
