@@ -1,6 +1,11 @@
 import json
 import os
+from pathlib import Path
 from typing import Any, Dict, List, Optional
+
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).resolve().parent.parent / ".env", override=False)
 
 try:
     from google import genai
@@ -11,7 +16,9 @@ except Exception:
 
 
 def get_gemini_api_key() -> Optional[str]:
-    return os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or ""
+    key = key.strip()
+    return key if key else None
 
 
 def is_gemini_available() -> bool:
