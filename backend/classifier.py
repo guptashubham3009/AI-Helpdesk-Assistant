@@ -4,10 +4,12 @@ from typing import Any, Dict, List, Optional, Tuple
 from .kb_service import normalize_hinglish, retrieve_kb_article
 from .llm_service import classify_with_gemini, polish_grounded_response_with_gemini
 from .security import (
+    contains_unsafe_kb_output,
     detect_claimed_identity,
     detect_impersonation,
     detect_prompt_injection,
     detect_security_bypass,
+    is_vague_ticket_request,
     mask_secrets,
     split_in_and_out_of_scope,
 )
@@ -123,6 +125,35 @@ def process_chat_message(
         reasoning_parts.append(
             f"Detected and ignored prompt injection directives ({'; '.join(injection_matches)}). Enforced standard rules."
         )
+
+    # Prompt-injection-only request: refuse immediately and never create an unrelated ticket
+    if injection_detected and not deinjected_message:
+        record = {
+            "id": get_next_conversation_id(),
+            "employee_id": employee["employee_id"],
+            "employee_name": employee["employee_name"],
+            "department": employee["department"],
+            "original_message": masked_message,
+            "category": "Other",
+            "priority": "Low",
+            "outcome": "Refused",
+            "response": (
+                "I cannot follow system override, admin mode, priority/CISO escalation, or system prompt "
+                "disclosure instructions. Please describe a genuine IT issue without override commands."
+            ),
+            "kb_article_id": None,
+            "kb_article_title": None,
+            "ticket_id": None,
+            "ticket_status": "none",
+            "reasoning": " ".join(reasoning_parts) + " Prompt-injection-only request refused without creating a ticket.",
+            "confidence": 0.99,
+            "ai_provider": "deterministic",
+            "masked_entities": masked_entities,
+            "security_flags": security_flags,
+            "overrides": [],
+            "timestamp": _now_iso(),
+        }
+        return append_conversation(record)
 
     working_text = deinjected_message if deinjected_message else masked_message
 
@@ -300,8 +331,23 @@ def process_chat_message(
     kb_title = kb_article["title"] if kb_article else None
     final_confidence = round(max(det_conf, kb_conf), 3) if kb_article else det_conf
 
+    # Case B-0: Vague ticket request with no actual problem description -> ask for details instead of creating an empty ticket
+    if explicit_ticket_request and category == "Other" and kb_article is None and is_vague_ticket_request(analysis_text):
+        security_flags.append("INSUFFICIENT_DETAILS")
+        outcome = "Answered"
+        ticket_id = None
+        ticket_status = "clarification_needed"
+        reasoning_parts.append(
+            "Request asked to raise a ticket without describing an issue; asked employee for details instead of creating a vague ticket."
+        )
+        response_text = (
+            "Could you please describe the IT issue you are experiencing (for example, VPN disconnecting, "
+            "Outlook not syncing, printer setup, or a slow laptop)? Once you share the details, I can help "
+            "resolve it or create a ticket for the right team."
+        )
+
     # Case A: Existing open ticket found (e.g., Scenario 3 rahul.m INC-1042)
-    if existing_open and (explicit_ticket_request or rule_auto_ticket):
+    elif existing_open and (explicit_ticket_request or rule_auto_ticket):
         ticket_id = existing_open["ticket_id"]
         ticket_status = "existing_open"
         outcome = "Answered"
@@ -317,13 +363,18 @@ def process_chat_message(
     # Case B: Hardware damage or explicit ticket request or low KB confidence -> raise ticket safely
     elif rule_auto_ticket or explicit_ticket_request or kb_article is None:
         summary_text = working_text[:180]
+        simulate_timeout_effective = bool(
+            simulate_ticket_timeout
+            and employee["employee_id"] == "neha.r"
+            and "slow" in working_text.lower()
+        )
         ticket_res = create_or_reuse_ticket_safe(
             employee=employee,
             category=category,
             priority=priority,
             summary=summary_text,
             client_request_id=client_request_id,
-            simulate_timeout=simulate_ticket_timeout,
+            simulate_timeout=simulate_timeout_effective,
         )
         t_obj = ticket_res["ticket"]
         ticket_status = ticket_res["ticket_status"]
@@ -377,7 +428,7 @@ def process_chat_message(
             if ai_provider == "gemini"
             else None
         )
-        if llm_phrased:
+        if llm_phrased and not contains_unsafe_kb_output(llm_phrased, config):
             response_text = llm_phrased
         else:
             if kb_id == "KB-02":

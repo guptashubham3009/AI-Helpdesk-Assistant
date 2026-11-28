@@ -5,7 +5,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 from .classifier import process_chat_message
-from .llm_service import is_gemini_available
+from .llm_service import verify_gemini_connectivity
 from .models import ChatRequest, ConversationRecord, OverrideRequest
 from .security import sanitize_kb_content
 from .storage import (
@@ -33,12 +33,16 @@ app.add_middleware(
 
 
 @app.get("/api/health")
-def health_check() -> Dict[str, Any]:
+def health_check(refresh: bool = Query(default=False)) -> Dict[str, Any]:
     config = load_config()
+    gemini_status = verify_gemini_connectivity(force=refresh)
     return {
         "status": "ok",
-        "ai_mode": "gemini" if is_gemini_available() else "deterministic_fallback",
-        "gemini_configured": is_gemini_available(),
+        "ai_mode": gemini_status["ai_mode"],
+        "gemini_active": gemini_status["gemini_active"],
+        "gemini_configured": gemini_status["gemini_active"],
+        "status_label": gemini_status["status_label"],
+        "active_model": gemini_status["model"],
         "categories_count": len(config.get("categories", [])),
         "kb_articles_count": len(load_kb_articles()),
         "employees_count": len(load_employees()),
@@ -135,10 +139,22 @@ def list_tickets() -> List[Dict[str, Any]]:
 def get_stats() -> Dict[str, Any]:
     conversations = load_conversations()
     tickets = load_tickets()
+    gemini_status = verify_gemini_connectivity()
+
     total = len(conversations)
     answered = sum(1 for c in conversations if c.get("outcome") == "Answered")
     tickets_raised = sum(1 for c in conversations if c.get("outcome") == "Ticket raised")
     refused = sum(1 for c in conversations if c.get("outcome") == "Refused")
+
+    total_tickets = len(tickets)
+    open_tickets = sum(1 for t in tickets if t.get("status") == "Open")
+    pre_existing_tickets = sum(
+        1 for t in tickets if str(t.get("idempotency_key", "")).startswith("seed-")
+    )
+    newly_created_tickets = sum(
+        1 for t in tickets if not str(t.get("idempotency_key", "")).startswith("seed-")
+    )
+
     masked_count = sum(1 for c in conversations if c.get("masked_entities"))
     injection_blocked = sum(
         1 for c in conversations if "PROMPT_INJECTION_BLOCKED" in c.get("security_flags", [])
@@ -150,11 +166,16 @@ def get_stats() -> Dict[str, Any]:
         "answered": answered,
         "tickets_raised": tickets_raised,
         "refused": refused,
-        "open_tickets": sum(1 for t in tickets if t.get("status") == "Open"),
+        "total_tickets": total_tickets,
+        "open_tickets": open_tickets,
+        "newly_created_tickets": newly_created_tickets,
+        "pre_existing_tickets": pre_existing_tickets,
         "masked_count": masked_count,
         "injection_blocked": injection_blocked,
         "overridden_count": overridden_count,
-        "ai_mode": "gemini" if is_gemini_available() else "deterministic_fallback",
+        "ai_mode": gemini_status["ai_mode"],
+        "gemini_active": gemini_status["gemini_active"],
+        "status_label": gemini_status["status_label"],
     }
 
 
@@ -173,6 +194,11 @@ def override_conversation(conversation_id: str, payload: OverrideRequest) -> Dic
         raise HTTPException(status_code=404, detail=f"Conversation '{conversation_id}' not found.")
 
     conv = conversations[target_idx]
+    original_decision = {
+        "category": conv.get("category"),
+        "priority": conv.get("priority"),
+        "outcome": conv.get("outcome"),
+    }
     previous_values: Dict[str, Any] = {}
     new_values: Dict[str, Any] = {}
 
@@ -206,12 +232,20 @@ def override_conversation(conversation_id: str, payload: OverrideRequest) -> Dic
             detail="Provide at least one changed field (category, priority, or outcome) to record an override.",
         )
 
+    new_decision = {
+        "category": conv.get("category"),
+        "priority": conv.get("priority"),
+        "outcome": conv.get("outcome"),
+    }
+
     audit_entry = {
         "timestamp": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"),
         "admin_name": payload.admin_name.strip(),
         "reason": payload.reason.strip(),
         "previous_values": previous_values,
         "new_values": new_values,
+        "original_decision": original_decision,
+        "new_decision": new_decision,
     }
     conv.setdefault("overrides", []).append(audit_entry)
     conversations[target_idx] = conv

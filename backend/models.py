@@ -23,6 +23,8 @@ class OverrideRecord(BaseModel):
     reason: str
     previous_values: Dict[str, Any]
     new_values: Dict[str, Any]
+    original_decision: Optional[Dict[str, Any]] = None
+    new_decision: Optional[Dict[str, Any]] = None
 
 
 class ConversationRecord(BaseModel):

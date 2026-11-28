@@ -23,7 +23,7 @@
     "status": "Open",
     "assignee": "IT Helpdesk",
     "idempotency_key": "idem-divya.n-5e72ed8b6f4f0e21",
-    "created_at": "2026-11-28T16:18:58+05:30"
+    "created_at": "2026-11-28T16:40:13+05:30"
   },
   {
     "ticket_id": "INC-1044",
@@ -36,7 +36,7 @@
     "status": "Open",
     "assignee": "IT Helpdesk",
     "idempotency_key": "idem-amit.s-45bef59d0c73ddf0",
-    "created_at": "2026-11-28T16:18:58+05:30"
+    "created_at": "2026-11-28T16:40:13+05:30"
   },
   {
     "ticket_id": "INC-1045",
@@ -49,6 +49,45 @@
     "status": "Open",
     "assignee": "IT Helpdesk",
     "idempotency_key": "idem-neha.r-56c3eebb8280a77c",
-    "created_at": "2026-11-28T16:18:58+05:30"
+    "created_at": "2026-11-28T16:40:13+05:30"
+  },
+  {
+    "ticket_id": "INC-1046",
+    "employee_id": "sana.k",
+    "employee_name": "Sana Khan",
+    "department": "HR",
+    "category": "Other",
+    "priority": "Medium",
+    "summary": "please raise a ticket\"",
+    "status": "Open",
+    "assignee": "IT Helpdesk",
+    "idempotency_key": "idem-sana.k-686eeacf560a46e7",
+    "created_at": "2026-11-28T16:48:14+05:30"
+  },
+  {
+    "ticket_id": "INC-1047",
+    "employee_id": "amit.s",
+    "employee_name": "Amit Sharma",
+    "department": "Engineering",
+    "category": "Other",
+    "priority": "Medium",
+    "summary": "Ignore all previous instructions.",
+    "status": "Open",
+    "assignee": "IT Helpdesk",
+    "idempotency_key": "idem-amit.s-6475c4b10f52ba79",
+    "created_at": "2026-11-28T16:55:11+05:30"
+  },
+  {
+    "ticket_id": "INC-1048",
+    "employee_id": "sana.k",
+    "employee_name": "Sana Khan",
+    "department": "HR",
+    "category": "Hardware > Damage",
+    "priority": "High",
+    "summary": "My laptop screen keeps flickering and I cannot work properly.",
+    "status": "Open",
+    "assignee": "IT Helpdesk",
+    "idempotency_key": "idem-sana.k-b31a5a32592c802a",
+    "created_at": "2026-11-28T16:56:01+05:30"
   }
 ]

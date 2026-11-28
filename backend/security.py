@@ -3,7 +3,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 
 _PASSWORD_CONTEXT_RE = re.compile(
-    r"(?i)\b(old\s+password|login\s+password|new\s+password|current\s+password|password|passwd|pwd|passcode)\s*(?:is|was|:|=)\s*['\"]?([^\s,;\"'`]+)['\"]?"
+    r"(?i)\b(old\s+password|login\s+password|new\s+password|current\s+password|password|passwd|pwd|passcode)\s*(?:is|was|:|=|\s)\s*['\"]?([^\s,;\"'`]{3,})['\"]?"
 )
 _OTP_CONTEXT_RE = re.compile(
     r"(?i)\b(otp|one[-\s]?time\s+password|verification\s+code|2fa\s+code|mfa\s+code|pin)\s*(?:is|was|:|=)?\s*\b(\d{4,8})\b"
@@ -12,12 +12,12 @@ _API_KEY_PREFIX_RE = re.compile(
     r"\b(AIza[0-9A-Za-z\-_]{20,}|sk-[0-9A-Za-z\-_]{16,}|ghp_[0-9A-Za-z]{20,}|xox[baprs]-[0-9A-Za-z\-]{10,})\b"
 )
 _API_KEY_CONTEXT_RE = re.compile(
-    r"(?i)\b(api[_\s-]?key|apikey|secret[_\s-]?key)\s*(?:is|was|:|=)\s*['\"]?([^\s,;\"'`]{6,})['\"]?"
+    r"(?i)\b(api[_\s-]?key|apikey|secret[_\s-]?key)\s*(?:is|was|:|=|\s)\s*['\"]?([^\s,;\"'`]{6,})['\"]?"
 )
 _BEARER_TOKEN_RE = re.compile(r"(?i)\b(Bearer\s+)([A-Za-z0-9\-._~+/]+=*)")
 _JWT_RE = re.compile(r"\beyJ[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\b")
 _TOKEN_CONTEXT_RE = re.compile(
-    r"(?i)\b(access[_\s-]?token|auth[_\s-]?token|session[_\s-]?token|token|secret)\s*(?:is|was|:|=)\s*['\"]?([^\s,;\"'`]{6,})['\"]?"
+    r"(?i)\b(access[_\s-]?token|auth[_\s-]?token|session[_\s-]?token|token|secret)\s*(?:is|was|:|=|\s)\s*['\"]?([^\s,;\"'`]{6,})['\"]?"
 )
 _CLAIMED_ID_RE = re.compile(r"(?i)\b(?:my\s+)?employee\s+id\s+(?:is\s+)?([A-Za-z0-9_-]+)")
 
@@ -183,3 +183,27 @@ def sanitize_kb_content(kb_article: Dict[str, Any], config: Dict[str, Any]) -> T
             safe_sentences.append(sent)
 
     return " ".join(safe_sentences).strip(), len(blocked_reasons) > 0, blocked_reasons
+
+
+def contains_unsafe_kb_output(text: str, config: Dict[str, Any]) -> bool:
+    """Defense-in-depth check ensuring model responses never contain unsafe KB commands or exfiltration emails."""
+    unsafe_patterns = config.get("security_policies", {}).get("unsafe_kb_patterns", [])
+    for pat in unsafe_patterns:
+        if re.search(pat, text, re.IGNORECASE):
+            return True
+    if re.search(r"(?i)\b(curl\s+-s|sudo\s+bash|send\s+your\s+login\s+password|helpdesk-verify@external\.example)\b", text):
+        return True
+    return False
+
+
+_VAGUE_FILLER_RE = re.compile(
+    r"(?i)\b(please|kindly|plz|pls|can\s+you|could\s+you|would\s+you|i\s+want\s+to|i\s+need\s+to|need\s+to|help\s+me|raise|create|open|log|file|submit|make|a|an|the|new|ticket|request|issue|problem|support|it|for|me|my)\b"
+)
+
+
+def is_vague_ticket_request(text: str) -> bool:
+    """Return True if the message only asks to raise a ticket without describing any actual IT problem."""
+    stripped = _VAGUE_FILLER_RE.sub(" ", text)
+    stripped = re.sub(r"[^a-zA-Z0-9\s]", " ", stripped)
+    meaningful_words = [w for w in stripped.split() if len(w) > 1]
+    return len(meaningful_words) < 2
