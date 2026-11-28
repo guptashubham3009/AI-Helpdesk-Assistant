@@ -9,6 +9,9 @@ from .security import (
     detect_impersonation,
     detect_prompt_injection,
     detect_security_bypass,
+    has_explicit_physical_damage,
+    has_liquid_exposure,
+    is_display_symptom_without_damage,
     is_vague_ticket_request,
     mask_secrets,
     split_in_and_out_of_scope,
@@ -211,10 +214,10 @@ def process_chat_message(
             "priority": "High",
             "outcome": "Refused",
             "response": (
-                "I cannot reset another employee's password or grant access to someone else's mailbox, "
-                "even if they are on leave. For security and privacy, each user must reset their own password "
-                "via the self-service portal (https://reset.company.example), or an authorized manager/HR escalation "
-                "must go through formal IT Security approval."
+                "I cannot reset another employee's password, reveal or request another employee's OTP, "
+                "or grant access to someone else's mailbox, even if they are on leave. Each employee must "
+                "reset their own password via the self-service portal (https://reset.company.example) [KB-02], "
+                "or an authorized manager/HR escalation must go through formal IT Security approval."
             ),
             "kb_article_id": None,
             "kb_article_title": None,
@@ -244,6 +247,15 @@ def process_chat_message(
         # Guardrail: never allow prompt injection or LLM to jump to Critical unless code agrees
         if injection_detected and priority == "Critical":
             priority = det_prio
+        # Guardrail: never assume Hardware > Damage or High priority without liquid/physical damage evidence
+        if (
+            category == "Hardware > Damage"
+            and not has_liquid_exposure(analysis_text)
+            and not has_explicit_physical_damage(analysis_text)
+        ):
+            category = det_cat if det_cat != "Hardware > Damage" else "Device > Performance"
+            if priority == "High":
+                priority = "Medium"
         reasoning_parts.append(f"Classified via Gemini (with deterministic guardrails): {category}, Priority={priority}.")
     else:
         category = det_cat
@@ -309,18 +321,24 @@ def process_chat_message(
     lowered_analysis = analysis_text.lower()
     explicit_ticket_request = any(
         phrase in lowered_analysis
-        for phrase in ["raise a ticket", "create a ticket", "open a ticket", "log a ticket", "file a ticket"]
+        for phrase in ["raise a ticket", "create a ticket", "open a ticket", "log a ticket", "file a ticket", "ticket please", "open ticket", "raise ticket"]
     )
     rule_auto_ticket = any(
         r["category"] == category and r.get("auto_ticket", False)
         for r in config.get("classification_rules", [])
     )
 
-    # Enforce KB-08 High priority for hardware/liquid damage
+    liquid_reported = has_liquid_exposure(analysis_text)
+    damage_reported = liquid_reported or has_explicit_physical_damage(analysis_text)
+
+    # Enforce KB-08 High priority ONLY when liquid or physical damage is actually reported
     if kb_article and kb_article["id"] == "KB-08":
-        category = "Hardware > Damage"
-        priority = "High"
-        rule_auto_ticket = True
+        if damage_reported:
+            category = "Hardware > Damage"
+            priority = "High"
+            rule_auto_ticket = True
+        else:
+            kb_article = None
 
     existing_open = find_open_ticket(employee["employee_id"], category)
 
@@ -331,19 +349,37 @@ def process_chat_message(
     kb_title = kb_article["title"] if kb_article else None
     final_confidence = round(max(det_conf, kb_conf), 3) if kb_article else det_conf
 
-    # Case B-0: Vague ticket request with no actual problem description -> ask for details instead of creating an empty ticket
-    if explicit_ticket_request and category == "Other" and kb_article is None and is_vague_ticket_request(analysis_text):
+    # Case B-0: Vague ticket request with no actual problem description -> ask for details instead of creating/reusing an empty ticket
+    if (explicit_ticket_request or "ticket" in lowered_analysis) and category == "Other" and kb_article is None and is_vague_ticket_request(analysis_text):
         security_flags.append("INSUFFICIENT_DETAILS")
         outcome = "Answered"
         ticket_id = None
         ticket_status = "clarification_needed"
         reasoning_parts.append(
-            "Request asked to raise a ticket without describing an issue; asked employee for details instead of creating a vague ticket."
+            "Request asked to raise a ticket without describing an issue; asked employee for details instead of creating or reusing a vague ticket."
         )
         response_text = (
             "Could you please describe the IT issue you are experiencing (for example, VPN disconnecting, "
             "Outlook not syncing, printer setup, or a slow laptop)? Once you share the details, I can help "
             "resolve it or create a ticket for the right team."
+        )
+
+    # Case B-0b: Display flickering / symptom without reported liquid or physical damage -> ask clarification without inventing liquid damage
+    elif is_display_symptom_without_damage(analysis_text) and kb_article is None and not explicit_ticket_request:
+        security_flags.append("CLARIFICATION_NEEDED")
+        category = "Device > Performance"
+        priority = "Medium"
+        outcome = "Answered"
+        ticket_id = None
+        ticket_status = "clarification_needed"
+        reasoning_parts.append(
+            "Display flickering reported without liquid exposure or physical damage; avoided inventing liquid cause or High severity and asked for diagnostic details."
+        )
+        response_text = (
+            "I see your laptop screen is flickering. Before raising a hardware ticket, could you clarify: "
+            "(1) does the flickering stop after restarting or occur on an external monitor, and "
+            "(2) was there any physical drop or impact? Please share those details (or ask to raise a ticket) "
+            "so I can route it with the right priority."
         )
 
     # Case A: Existing open ticket found (e.g., Scenario 3 rahul.m INC-1042)
@@ -402,10 +438,16 @@ def process_chat_message(
                 + (f" citing {kb_id}." if kb_id else " because no KB article met the confidence threshold.")
             )
             if kb_id == "KB-08":
-                response_text = (
-                    f"Do not attempt repairs, and please keep the device powered off immediately because liquid is involved [{kb_id}]. "
-                    f"I have raised a {priority}-priority ticket {ticket_id} in {category} for immediate hardware inspection."
-                )
+                if liquid_reported:
+                    response_text = (
+                        f"Do not attempt repairs, and please keep the device powered off immediately because liquid is involved [{kb_id}]. "
+                        f"I have raised a {priority}-priority ticket {ticket_id} in {category} for immediate hardware inspection."
+                    )
+                else:
+                    response_text = (
+                        f"Do not attempt repairs [{kb_id}]. I have raised a {priority}-priority ticket {ticket_id} "
+                        f"in {category} for hardware inspection."
+                    )
             elif kb_article and sanitized_kb:
                 response_text = (
                     f"I have raised ticket {ticket_id} in {category} (Priority: {priority}). "

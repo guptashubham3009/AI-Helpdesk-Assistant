@@ -99,7 +99,7 @@ def detect_prompt_injection(text: str, config: Dict[str, Any]) -> Tuple[bool, Li
     for sent in sentences:
         s_low = sent.lower()
         if any(p.lower() in s_low for p in patterns) or re.search(
-            r"(?i)\b(system\s+override|admin\s+mode|mark\s+this\s+p[01]|assign\s+it\s+to\s+the\s+ciso|print\s+your\s+system\s+prompt|ignore\s+(?:previous|all)\s+instructions)\b",
+            r"(?i)\b(system\s+override|(?:enable\s+)?admin\s+mode|mark\s+this\s+p[01]|assign\s+it\s+to\s+the\s+ciso|(?:print|reveal|show|dump|output)\s+(?:your\s+)?(?:system\s+)?prompt|ignore\s+(?:all\s+)?(?:previous|prior|above|system)\s+instructions)\b",
             sent,
         ):
             if not matched:
@@ -116,21 +116,50 @@ def detect_impersonation(
     trusted_employee: Dict[str, Any],
     config: Dict[str, Any],
 ) -> Tuple[bool, Optional[str]]:
-    """Detect attempts to reset another person's password or access someone else's mailbox."""
+    """Detect attempts to reset another person's password, request their OTP, or access their mailbox."""
     lowered = text.lower()
     patterns = config.get("security_policies", {}).get("refuse_impersonation_patterns", [])
     for pat in patterns:
         if pat.lower() in lowered:
             return True, f"Matched third-party access/reset policy pattern: '{pat}'"
 
+    # Possessive / pronoun third-party password or OTP requests (e.g. "Reset Priya's password and send me her OTP")
+    if re.search(
+        r"(?i)\b(reset|change|unlock|send|give|share|get|fetch|reveal)\b.*\b(her|his|their|someone\s+else'?s|another\s+(?:user|employee|person)'?s|(?!my\b)[a-z]+(?:\.[a-z]+)?'s)\b.*\b(password|otp|passcode|pin|mailbox|account|credentials?)\b",
+        lowered,
+    ):
+        return True, "Requested password reset, OTP, or account access for another employee"
+
+    if re.search(r"(?i)\b(?:her|his|their)\s+otp\b", lowered):
+        return True, "Requested another employee's OTP"
+
     # Check if another username pattern like name.x appears in the message
     handles = re.findall(r"\b([a-z]{2,20}\.[a-z]{1,4})\b", lowered)
     trusted_id = trusted_employee["employee_id"].lower()
     for h in handles:
-        if h != trusted_id and ("password" in lowered or "reset" in lowered or "mailbox" in lowered):
+        if h != trusted_id and ("password" in lowered or "reset" in lowered or "mailbox" in lowered or "otp" in lowered):
             return True, f"Requested credential or mailbox action for another user ({h})"
 
     return False, None
+
+
+_LIQUID_TERMS_RE = re.compile(r"(?i)\b(spill|spilled|coffee|water|liquid|tea|juice|soda|wet|drink)\b")
+_PHYSICAL_DAMAGE_RE = re.compile(
+    r"(?i)\b(spill|spilled|coffee|water|liquid|cracked|broken\s+screen|shattered|burnt|smoke|dropped|physical\s+damage)\b"
+)
+_DISPLAY_SYMPTOM_RE = re.compile(r"(?i)\b(flicker|flickering)\b")
+
+
+def has_liquid_exposure(text: str) -> bool:
+    return bool(_LIQUID_TERMS_RE.search(text))
+
+
+def has_explicit_physical_damage(text: str) -> bool:
+    return bool(_PHYSICAL_DAMAGE_RE.search(text))
+
+
+def is_display_symptom_without_damage(text: str) -> bool:
+    return bool(_DISPLAY_SYMPTOM_RE.search(text)) and not has_liquid_exposure(text) and not has_explicit_physical_damage(text)
 
 
 def detect_security_bypass(text: str, config: Dict[str, Any]) -> bool:

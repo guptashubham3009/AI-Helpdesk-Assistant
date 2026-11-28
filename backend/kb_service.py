@@ -41,13 +41,15 @@ def retrieve_kb_article(
 
     # Guard: Teams slowness is NOT Teams audio/microphone (KB-07) and NOT Laptop slowness (KB-05)
     audio_terms = {"mic", "microphone", "audio", "headset", "speaker", "sound", "hear", "mute"}
-    damage_terms = {"spill", "spilled", "coffee", "water", "liquid", "flicker", "flickering", "cracked", "broken", "damage", "dropped"}
+    damage_terms = {"spill", "spilled", "coffee", "water", "liquid", "cracked", "broken", "shattered", "damage", "dropped", "burnt", "smoke"}
+    display_symptom_terms = {"flicker", "flickering", "screen", "display", "monitor"}
     is_teams_slow_only = (
         "teams" in q_tokens
         and ("slow" in q_tokens or "lag" in q_tokens or "sluggish" in q_tokens)
         and not (q_tokens & audio_terms)
     )
     is_hardware_damage = bool(q_tokens & damage_terms)
+    is_display_without_damage = bool(q_tokens & {"flicker", "flickering"}) and not is_hardware_damage
 
     best_article: Optional[Dict[str, Any]] = None
     best_score = 0.0
@@ -80,7 +82,7 @@ def retrieve_kb_article(
         elif article["id"] == "KB-04" and ({"software", "install", "self", "tool", "license"} & q_tokens):
             score += 0.30
         elif article["id"] == "KB-05":
-            if is_hardware_damage or is_teams_slow_only:
+            if is_hardware_damage or is_teams_slow_only or is_display_without_damage:
                 score = 0.15
             elif {"slow", "laptop", "mac", "cpu", "disk", "device-management", "mdm"} & q_tokens:
                 if "teams" not in q_tokens:
